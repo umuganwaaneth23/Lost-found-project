@@ -1,0 +1,20 @@
+{
+  "info":{"name":"ClaimBack API Tests","schema":"https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
+  "variable":[{"key":"baseUrl","value":"http://localhost:4000/api"},{"key":"adminToken","value":""},{"key":"finderToken","value":""},{"key":"normalToken","value":""},{"key":"finderId","value":""},{"key":"matchId","value":""}],
+  "item":[
+    {"name":"Health","request":{"method":"GET","url":"{{baseUrl}}/health"}},
+    {"name":"Register Finder","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"full_name\":\"Daniel Nsengiyumva\",\"email\":\"finder@example.com\",\"phone\":\"0780000000\",\"password\":\"TestPass123\",\"role\":\"FINDER\"}"},"url":"{{baseUrl}}/auth/register"}},
+    {"name":"Register Normal User","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"full_name\":\"Jean Pierre\",\"email\":\"user@example.com\",\"phone\":\"0781111111\",\"password\":\"TestPass123\",\"role\":\"NORMAL_USER\"}"},"url":"{{baseUrl}}/auth/register"}},
+    {"name":"Administrator Login","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"email\":\"admin@claimback.local\",\"password\":\"AdminPass123\"}"},"url":"{{baseUrl}}/auth/login"}},
+    {"name":"Approve Finder","request":{"method":"PATCH","header":[{"key":"Authorization","value":"Bearer {{adminToken}}"}],"url":"{{baseUrl}}/admin/finders/{{finderId}}/approve"}},
+    {"name":"Finder Login","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"email\":\"finder@example.com\",\"password\":\"TestPass123\"}"},"url":"{{baseUrl}}/auth/login"}},
+    {"name":"Normal User Login","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"email\":\"user@example.com\",\"password\":\"TestPass123\"}"},"url":"{{baseUrl}}/auth/login"}},
+    {"name":"Report Lost Item","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{finderToken}}"},{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"item_name\":\"National Identity Card\",\"category\":\"Document\",\"description\":\"National identity card lost in Kicukiro\",\"location\":\"Kicukiro\",\"item_date\":\"2026-12-15\"}"},"url":"{{baseUrl}}/finder/lost-items"}},
+    {"name":"Report Found Item","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{normalToken}}"},{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"item_name\":\"National Identity Card\",\"category\":\"Document\",\"description\":\"Found an identity card in Kicukiro\",\"location\":\"Kicukiro\",\"item_date\":\"2026-12-16\"}"},"url":"{{baseUrl}}/user/found-items"}},
+    {"name":"View Matches","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{finderToken}}"}],"url":"{{baseUrl}}/finder/matches"}},
+    {"name":"Confirm Match","request":{"method":"PATCH","header":[{"key":"Authorization","value":"Bearer {{finderToken}}"},{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"response\":\"CONFIRMED\"}"},"url":"{{baseUrl}}/finder/matches/{{matchId}}/response"}},
+    {"name":"View Notifications","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{finderToken}}"}],"url":"{{baseUrl}}/notifications"}},
+    {"name":"Administrator Dashboard","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{adminToken}}"}],"url":"{{baseUrl}}/admin/dashboard"}},
+    {"name":"Invalid Credentials","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"email\":\"user@example.com\",\"password\":\"wrong-password\"}"},"url":"{{baseUrl}}/auth/login"}}
+  ]
+}

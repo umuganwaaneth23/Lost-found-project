@@ -1,0 +1,8 @@
+.env
+.env.*
+/node_modules/
+npm-debug.log*
+/uploads/*
+!/uploads/.gitkeep
+/.vercel/
+/public/documentation/vendor/

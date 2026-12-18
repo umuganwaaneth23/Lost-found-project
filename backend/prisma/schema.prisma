@@ -1,0 +1,101 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  user_id          BigInt         @id @default(autoincrement())
+  full_name        String         @db.VarChar(100)
+  email            String         @unique @db.VarChar(150)
+  phone            String         @db.VarChar(20)
+  password         String         @db.VarChar(255)
+  role             String         @db.VarChar(20)
+  account_status   String         @db.VarChar(20)
+  created_at       DateTime       @default(now()) @db.Timestamp(6)
+  updated_at       DateTime       @default(now()) @updatedAt @db.Timestamp(6)
+  items            Item[]
+  notifications    Notification[]
+  activity_logs    ActivityLog[]
+  admin_actions    AdminAction[]  @relation("AdminActor")
+  targeted_actions AdminAction[]  @relation("TargetUser")
+
+  @@map("users")
+}
+
+model Item {
+  item_id       BigInt        @id @default(autoincrement())
+  user_id       BigInt
+  item_name     String        @db.VarChar(150)
+  category      String        @db.VarChar(100)
+  report_type   String        @db.VarChar(10)
+  description   String
+  location      String        @db.VarChar(255)
+  item_date     DateTime      @db.Date
+  image_path    String?       @db.VarChar(255)
+  status        String        @default("OPEN") @db.VarChar(20)
+  created_at    DateTime      @default(now()) @db.Timestamp(6)
+  updated_at    DateTime      @default(now()) @updatedAt @db.Timestamp(6)
+  user          User          @relation(fields: [user_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
+  lost_matches  Match[]       @relation("LostItem")
+  found_matches Match[]       @relation("FoundItem")
+  admin_actions AdminAction[] @relation("TargetItem")
+
+  @@map("items")
+}
+
+model Match {
+  match_id        BigInt   @id @default(autoincrement())
+  lost_item_id    BigInt
+  found_item_id   BigInt
+  match_score     Decimal  @db.Decimal(5, 2)
+  finder_response String   @default("PENDING") @db.VarChar(20)
+  admin_status    String   @default("PENDING") @db.VarChar(20)
+  created_at      DateTime @default(now()) @db.Timestamp(6)
+  updated_at      DateTime @default(now()) @updatedAt @db.Timestamp(6)
+  lost_item       Item     @relation("LostItem", fields: [lost_item_id], references: [item_id], onDelete: Cascade, onUpdate: NoAction)
+  found_item      Item     @relation("FoundItem", fields: [found_item_id], references: [item_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([lost_item_id, found_item_id], map: "uq_lost_found")
+  @@map("matches")
+}
+
+model Notification {
+  notification_id BigInt   @id @default(autoincrement())
+  user_id         BigInt
+  title           String   @db.VarChar(150)
+  message         String
+  is_read         Boolean  @default(false)
+  created_at      DateTime @default(now()) @db.Timestamp(6)
+  user            User     @relation(fields: [user_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@map("notifications")
+}
+
+model ActivityLog {
+  log_id      BigInt   @id @default(autoincrement())
+  user_id     BigInt?
+  action      String   @db.VarChar(150)
+  description String
+  created_at  DateTime @default(now()) @db.Timestamp(6)
+  user        User?    @relation(fields: [user_id], references: [user_id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@map("activity_logs")
+}
+
+model AdminAction {
+  action_id      BigInt   @id @default(autoincrement())
+  admin_id       BigInt
+  target_user_id BigInt?
+  target_item_id BigInt?
+  action_type    String   @db.VarChar(100)
+  reason         String
+  created_at     DateTime @default(now()) @db.Timestamp(6)
+  admin          User     @relation("AdminActor", fields: [admin_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
+  target_user    User?    @relation("TargetUser", fields: [target_user_id], references: [user_id], onDelete: SetNull, onUpdate: NoAction)
+  target_item    Item?    @relation("TargetItem", fields: [target_item_id], references: [item_id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@map("admin_actions")
+}

@@ -1,0 +1,50 @@
+{
+  "name": "claimback-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Node.js API for ClaimBack lost-and-found reporting",
+  "main": "src/server.js",
+  "scripts": {
+    "postinstall": "npm run prepare:api",
+    "prepare:api": "prisma generate && node scripts/prepare-swagger.js",
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "build": "npm run prepare:api && node --check api/index.js && node --check src/config.js && node --check src/server.js && node --check src/app.js && node --check src/auth.js && node --check src/matching.js && node --check src/validation.js && node --check scripts/setup-database.js && node --check scripts/setup-admin.js && node --check scripts/cleanup-test-data.js && node --check scripts/migrate-mysql-to-postgres.js",
+    "test": "node --test",
+    "db:init": "prisma db push",
+    "db:push": "prisma db push",
+    "db:generate": "prisma generate",
+    "db:validate": "prisma validate",
+    "db:check": "node scripts/setup-database.js",
+    "admin:create": "node scripts/setup-admin.js",
+    "test-data:clean": "node scripts/cleanup-test-data.js",
+    "db:migrate:mysql": "node scripts/migrate-mysql-to-postgres.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "bcryptjs": "^3.0.3",
+    "cloudinary": "^2.12.0",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "multer": "^2.5.0",
+    "pg": "^8.23.1",
+    "prisma": "^7.10.1",
+    "swagger-ui-dist": "5.36.0"
+  },
+  "devDependencies": {
+    "mysql2": "^3.27.0"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.1"
+    }
+  },
+  "allowScripts": {
+    "@prisma/engines@7.10.1": true,
+    "prisma@7.10.1": true
+  }
+}

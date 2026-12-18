@@ -1,0 +1,717 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "ClaimBack API",
+    "description": "REST API for reporting lost and found items, suggesting possible matches, and managing recovery.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "/api",
+      "description": "ClaimBack Express API"
+    }
+  ],
+  "tags": [
+    { "name": "Health" },
+    { "name": "Authentication" },
+    { "name": "Administrator" },
+    { "name": "Finder" },
+    { "name": "Normal User" },
+    { "name": "Notifications" },
+    { "name": "Uploads" }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Sign in using /auth/login. In the Authorize dialog, paste the token only; Swagger adds the Bearer prefix automatically."
+      }
+    },
+    "schemas": {
+      "ApiMessage": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean" },
+          "message": { "type": "string" }
+        }
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "required": ["full_name", "email", "phone", "password", "role"],
+        "properties": {
+          "full_name": { "type": "string", "maxLength": 100 },
+          "email": { "type": "string", "format": "email", "maxLength": 150 },
+          "phone": { "type": "string", "maxLength": 20 },
+          "password": { "type": "string", "minLength": 8 },
+          "role": { "type": "string", "enum": ["FINDER", "NORMAL_USER"] }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": ["email", "password"],
+        "properties": {
+          "email": { "type": "string", "format": "email" },
+          "password": { "type": "string" }
+        }
+      },
+      "LoginResponse": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "example": true },
+          "message": { "type": "string", "example": "Login successful." },
+          "data": {
+            "type": "object",
+            "properties": {
+              "token": { "type": "string" },
+              "token_type": { "type": "string", "example": "Bearer" },
+              "expires_in": { "type": "integer", "example": 86400 },
+              "user": { "$ref": "#/components/schemas/User" }
+            }
+          }
+        }
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "user_id": { "type": "integer" },
+          "full_name": { "type": "string" },
+          "email": { "type": "string", "format": "email" },
+          "phone": { "type": "string" },
+          "role": { "type": "string", "enum": ["ADMIN", "FINDER", "NORMAL_USER"] },
+          "account_status": { "type": "string", "enum": ["PENDING", "ACTIVE", "REJECTED", "SUSPENDED"] }
+        }
+      },
+      "ProfileRequest": {
+        "type": "object",
+        "required": ["full_name", "phone"],
+        "properties": {
+          "full_name": { "type": "string", "maxLength": 100 },
+          "phone": { "type": "string", "maxLength": 20 }
+        }
+      },
+      "ItemRequest": {
+        "type": "object",
+        "required": ["item_name", "category", "description", "location", "item_date"],
+        "properties": {
+          "item_name": { "type": "string", "maxLength": 150 },
+          "category": { "type": "string", "maxLength": 100 },
+          "description": { "type": "string" },
+          "location": { "type": "string", "maxLength": 255 },
+          "item_date": { "type": "string", "format": "date", "example": "2026-12-15" },
+          "image_path": { "type": "string", "nullable": true }
+        }
+      },
+      "MatchResponseRequest": {
+        "type": "object",
+        "required": ["response"],
+        "properties": {
+          "response": { "type": "string", "enum": ["CONFIRMED", "REJECTED"] }
+        }
+      },
+      "MatchReviewRequest": {
+        "type": "object",
+        "required": ["status"],
+        "properties": {
+          "status": { "type": "string", "enum": ["REVIEWED", "APPROVED", "REJECTED"] }
+        }
+      },
+      "AccountStatusRequest": {
+        "type": "object",
+        "required": ["status"],
+        "properties": {
+          "status": { "type": "string", "enum": ["ACTIVE", "SUSPENDED", "REJECTED"] }
+        }
+      }
+    },
+    "responses": {
+      "Unauthorized": {
+        "description": "Authentication is required or the bearer token is invalid.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ApiMessage" },
+            "example": { "success": false, "message": "Authentication required or token invalid." }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "The authenticated user lacks the required role or active account status.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ApiMessage" },
+            "example": { "success": false, "message": "You are not authorized to perform this action." }
+          }
+        }
+      },
+      "ValidationError": {
+        "description": "Request validation failed.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ApiMessage" }
+          }
+        }
+      }
+    },
+    "parameters": {
+      "Id": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "integer", "minimum": 1 }
+      }
+    }
+  },
+  "security": [{ "bearerAuth": [] }],
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": ["Health"],
+        "security": [],
+        "summary": "Check API and database availability",
+        "responses": {
+          "200": {
+            "description": "API is operational and database connection succeeded."
+          }
+        }
+      }
+    },
+    "/auth/register": {
+      "post": {
+        "tags": ["Authentication"],
+        "security": [],
+        "summary": "Register a Finder or Normal User",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RegisterRequest" },
+              "examples": {
+                "finder": {
+                  "value": {
+                    "full_name": "Daniel Nsengiyumva",
+                    "email": "finder@example.com",
+                    "phone": "0780000000",
+                    "password": "TestPass123",
+                    "role": "FINDER"
+                  }
+                },
+                "normalUser": {
+                  "value": {
+                    "full_name": "Jean Pierre",
+                    "email": "user@example.com",
+                    "phone": "0781111111",
+                    "password": "TestPass123",
+                    "role": "NORMAL_USER"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Account was created. Finder accounts begin in PENDING status." },
+          "409": { "description": "Email is already registered." },
+          "422": { "$ref": "#/components/responses/ValidationError" }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": ["Authentication"],
+        "security": [],
+        "summary": "Authenticate and receive a bearer token",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/LoginRequest" },
+              "example": { "email": "admin@claimback.local", "password": "AdminPass123" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login successful.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/LoginResponse" }
+              }
+            }
+          },
+          "401": { "description": "Invalid email or password." },
+          "403": { "description": "Account is pending, rejected, or suspended." },
+          "422": { "$ref": "#/components/responses/ValidationError" }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": ["Authentication"],
+        "summary": "Log out by discarding the bearer token",
+        "responses": {
+          "200": { "description": "Logout message returned; tokens are stateless and must be discarded by the client." },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/auth/profile": {
+      "get": {
+        "tags": ["Authentication"],
+        "summary": "Get the authenticated user's profile",
+        "responses": {
+          "200": { "description": "Profile returned." },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "put": {
+        "tags": ["Authentication"],
+        "summary": "Update the authenticated user's name and phone",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ProfileRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Profile updated." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "422": { "$ref": "#/components/responses/ValidationError" }
+        }
+      }
+    },
+    "/uploads/image": {
+      "post": {
+        "tags": ["Uploads"],
+        "summary": "Upload a JPEG, PNG, or WebP image up to 5 MB",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["image"],
+                "properties": {
+                  "image": { "type": "string", "format": "binary" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Image uploaded; response includes image_path." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "422": { "$ref": "#/components/responses/ValidationError" }
+        }
+      }
+    },
+    "/admin/dashboard": {
+      "get": {
+        "tags": ["Administrator"],
+        "summary": "Get dashboard record counts",
+        "responses": {
+          "200": { "description": "Counts for users, reports, matches, notifications, logs, and admin actions." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/admin/users": {
+      "get": {
+        "tags": ["Administrator"],
+        "summary": "List users",
+        "responses": {
+          "200": { "description": "User list returned without password hashes." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/admin/finders/pending": {
+      "get": {
+        "tags": ["Administrator"],
+        "summary": "List Finder accounts awaiting approval",
+        "responses": {
+          "200": { "description": "Pending Finder accounts returned." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/admin/finders/{id}/approve": {
+      "patch": {
+        "tags": ["Administrator"],
+        "summary": "Approve a Finder registration",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": {
+          "200": { "description": "Finder activated and notified." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "description": "Finder account not found." }
+        }
+      }
+    },
+    "/admin/finders/{id}/reject": {
+      "patch": {
+        "tags": ["Administrator"],
+        "summary": "Reject a Finder registration",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "reason": { "type": "string" } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Finder registration rejected and user notified." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "description": "Finder account not found." }
+        }
+      }
+    },
+    "/admin/users/{id}/status": {
+      "patch": {
+        "tags": ["Administrator"],
+        "summary": "Change a user account status",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AccountStatusRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Status updated." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "422": { "$ref": "#/components/responses/ValidationError" }
+        }
+      }
+    },
+    "/admin/items": {
+      "get": {
+        "tags": ["Administrator"],
+        "summary": "List all item reports",
+        "responses": {
+          "200": { "description": "Reports returned." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/admin/items/{id}": {
+      "delete": {
+        "tags": ["Administrator"],
+        "summary": "Close an inappropriate item report",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": {
+          "200": { "description": "Report closed." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/admin/matches": {
+      "get": {
+        "tags": ["Administrator"],
+        "summary": "List all possible matches",
+        "responses": {
+          "200": { "description": "Matches returned." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/admin/matches/{id}/review": {
+      "patch": {
+        "tags": ["Administrator"],
+        "summary": "Review a possible match",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/MatchReviewRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Match review status saved." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "422": { "$ref": "#/components/responses/ValidationError" }
+        }
+      }
+    },
+    "/admin/activity-logs": {
+      "get": {
+        "tags": ["Administrator"],
+        "summary": "List recent activity logs",
+        "responses": {
+          "200": { "description": "Up to 500 latest activity logs returned." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/admin/reports": {
+      "get": {
+        "tags": ["Administrator"],
+        "summary": "Get administrative statistics",
+        "responses": {
+          "200": { "description": "Pending Finder, open item, and confirmed match totals returned." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/admin/actions": {
+      "get": {
+        "tags": ["Administrator"],
+        "summary": "List administrator actions",
+        "responses": {
+          "200": { "description": "Administrator action history returned." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/finder/lost-items": {
+      "get": {
+        "tags": ["Finder"],
+        "summary": "List the authenticated Finder's lost reports",
+        "responses": {
+          "200": { "description": "Own lost-item reports returned." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "post": {
+        "tags": ["Finder"],
+        "summary": "Create a lost-item report",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ItemRequest" },
+              "example": {
+                "item_name": "National Identity Card",
+                "category": "Document",
+                "description": "National identity card lost in Kicukiro.",
+                "location": "Kicukiro",
+                "item_date": "2026-12-15"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Report created and possible matches evaluated." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "422": { "$ref": "#/components/responses/ValidationError" }
+        }
+      }
+    },
+    "/finder/lost-items/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/Id" }],
+      "get": {
+        "tags": ["Finder"],
+        "summary": "Get one of the authenticated Finder's lost reports",
+        "responses": {
+          "200": { "description": "Lost report returned." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "description": "Report not found or not owned by this user." }
+        }
+      },
+      "put": {
+        "tags": ["Finder"],
+        "summary": "Update one of the authenticated Finder's lost reports",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ItemRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Lost report updated." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "description": "Report not found or not owned by this user." },
+          "422": { "$ref": "#/components/responses/ValidationError" }
+        }
+      },
+      "delete": {
+        "tags": ["Finder"],
+        "summary": "Delete one of the authenticated Finder's lost reports",
+        "responses": {
+          "200": { "description": "Report deleted." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "description": "Report not found or not owned by this user." }
+        }
+      }
+    },
+    "/finder/matches": {
+      "get": {
+        "tags": ["Finder"],
+        "summary": "List possible matches for the authenticated Finder",
+        "responses": {
+          "200": { "description": "Matches for the Finder's own lost reports returned." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/finder/matches/{id}": {
+      "get": {
+        "tags": ["Finder"],
+        "summary": "Get found-item details for a match owned by the Finder",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": {
+          "200": { "description": "Match and item details returned." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "description": "Match not found or not owned by this Finder." }
+        }
+      }
+    },
+    "/finder/matches/{id}/response": {
+      "patch": {
+        "tags": ["Finder"],
+        "summary": "Confirm or reject a suggested match",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/MatchResponseRequest" },
+              "examples": {
+                "confirm": { "value": { "response": "CONFIRMED" } },
+                "reject": { "value": { "response": "REJECTED" } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Finder response recorded." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "description": "Match not found or not owned by this Finder." },
+          "422": { "$ref": "#/components/responses/ValidationError" }
+        }
+      }
+    },
+    "/user/found-items": {
+      "get": {
+        "tags": ["Normal User"],
+        "summary": "List the authenticated user's found reports",
+        "responses": {
+          "200": { "description": "Own found-item reports returned." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "post": {
+        "tags": ["Normal User"],
+        "summary": "Create a found-item report",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ItemRequest" },
+              "example": {
+                "item_name": "National Identity Card",
+                "category": "Document",
+                "description": "Found an identity card in Kicukiro.",
+                "location": "Kicukiro",
+                "item_date": "2026-12-16"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Report created and possible matches evaluated." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "422": { "$ref": "#/components/responses/ValidationError" }
+        }
+      }
+    },
+    "/user/found-items/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/Id" }],
+      "get": {
+        "tags": ["Normal User"],
+        "summary": "Get one of the authenticated user's found reports",
+        "responses": {
+          "200": { "description": "Found report returned." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "description": "Report not found or not owned by this user." }
+        }
+      },
+      "put": {
+        "tags": ["Normal User"],
+        "summary": "Update one of the authenticated user's found reports",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ItemRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Found report updated." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "description": "Report not found or not owned by this user." },
+          "422": { "$ref": "#/components/responses/ValidationError" }
+        }
+      },
+      "delete": {
+        "tags": ["Normal User"],
+        "summary": "Delete one of the authenticated user's found reports",
+        "responses": {
+          "200": { "description": "Report deleted." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "description": "Report not found or not owned by this user." }
+        }
+      }
+    },
+    "/notifications": {
+      "get": {
+        "tags": ["Notifications"],
+        "summary": "List the authenticated user's notifications",
+        "responses": {
+          "200": { "description": "Personal notifications returned." },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/notifications/{id}/read": {
+      "patch": {
+        "tags": ["Notifications"],
+        "summary": "Mark one of the authenticated user's notifications as read",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": {
+          "200": { "description": "Notification marked as read." },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    }
+  }
+}

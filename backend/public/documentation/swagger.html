@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ClaimBack API - Swagger UI</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, "Segoe UI", sans-serif;
+      background: #f3f6fb;
+      color: #152238;
+    }
+
+    body {
+      margin: 0;
+    }
+
+    header {
+      padding: 1.5rem max(1.5rem, calc((100% - 1100px) / 2));
+      background: linear-gradient(120deg, #102d54, #176b87);
+      color: #fff;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.5rem;
+    }
+
+    header p {
+      margin: 0.4rem 0 0;
+      opacity: 0.86;
+    }
+
+    #swagger-ui {
+      max-width: 1100px;
+      margin: 1.5rem auto;
+      padding: 0 1rem;
+    }
+
+    .swagger-ui .topbar {
+      display: none;
+    }
+  </style>
+  <link rel="stylesheet" href="./vendor/swagger-ui.css">
+</head>
+<body>
+  <header>
+    <h1>ClaimBack API</h1>
+    <p>Lost-and-found service · interactive API reference</p>
+  </header>
+  <div id="swagger-ui"></div>
+  <script src="./vendor/swagger-ui-bundle.js"></script>
+  <script>
+    SwaggerUIBundle({
+      url: './openapi.json',
+      dom_id: '#swagger-ui',
+      deepLinking: true,
+      validatorUrl: null,
+      persistAuthorization: false,
+      layout: 'BaseLayout',
+      requestInterceptor: (request) => {
+        const header = Object.keys(request.headers || {}).find(
+          (name) => name.toLowerCase() === 'authorization'
+        );
+        if (header && typeof request.headers[header] === 'string') {
+          const token = request.headers[header].replace(/^(?:Bearer\s+)+/i, '').trim();
+          request.headers[header] = `Bearer ${token}`;
+        }
+        return request;
+      }
+    });
+  </script>
+</body>
+</html>
