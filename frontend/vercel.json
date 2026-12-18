@@ -5,8 +5,11 @@
   "buildCommand": "npm run build && node scripts/copy-documentation.js",
   "outputDirectory": "dist",
   "rewrites": [
-    { "source": "/backend", "destination": "/api/index" },
-    { "source": "/api/:path*", "destination": "/api/index" },
+    { "source": "/api", "destination": "https://loastandfound01.vercel.app/api" },
+    {
+      "source": "/api/:path*",
+      "destination": "https://loastandfound01.vercel.app/api/:path*"
+    },
     { "source": "/swagger", "destination": "/documentation/swagger.html" }
   ]
 }
